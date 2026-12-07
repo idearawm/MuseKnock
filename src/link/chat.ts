@@ -240,7 +240,7 @@ async function withLink<T>(
     socket = (response as Response & { webSocket?: typeof socket }).webSocket
     if (response.status !== 101 || !socket) {
       await response.body?.cancel()
-      throw new Error('Muse Link upgrade failed')
+      throw new Error('upgrade:http_' + response.status)
     }
     socket.accept()
     return await run(socket, controller.signal)
@@ -271,12 +271,35 @@ export async function sendSideChat(
   }
 }
 
-export function sideChatExists(vm: Vm, sessionId: string): Promise<boolean> {
-  return withLink(vm, 15_000, async (socket, signal) => {
-    const { write, read } = await openChannel(socket, signal)
-    await write(subscribeRequest(1, sessionId))
-    const frame = await read()
-    if (frame.stream !== 1 || frame.reset) throw new Error('Invalid side chat lookup response')
-    return chatExists(frame.status)
-  })
+export async function sideChatExists(vm: Vm, sessionId: string): Promise<boolean> {
+  let phase = 'upgrade'
+  try {
+    return await withLink(vm, 15_000, async (socket, signal) => {
+      phase = 'noise'
+      const { write, read } = await openChannel(socket, signal)
+      phase = 'subscribe'
+      await write(subscribeRequest(1, sessionId))
+      phase = 'lookup'
+      const frame = await read()
+      if (frame.reset) throw new Error('lookup:reset')
+      if (frame.stream !== 1) throw new Error('lookup:invalid_stream')
+      if (frame.status === undefined) throw new Error('lookup:missing_status')
+      if (frame.status !== 404 && (frame.status < 200 || frame.status >= 300))
+        throw new Error('lookup:http_' + frame.status)
+      return chatExists(frame.status)
+    })
+  } catch (error) {
+    if (error instanceof Error) {
+      if (/^(upgrade|lookup):(http_\d{3}|reset|invalid_stream|missing_status)$/.test(error.message))
+        throw error
+      if (error.name === 'TimeoutError' || error.name === 'AbortError')
+        throw new Error(phase + ':timeout')
+      if (error.message === 'Muse Link connection closed' ||
+          error.message === 'Muse Link connection ended')
+        throw new Error(phase + ':connection_closed')
+      if (error instanceof TypeError)
+        throw new Error(phase + ':network_error')
+    }
+    throw new Error(phase + ':unexpected_error')
+  }
 }

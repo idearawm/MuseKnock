@@ -595,30 +595,59 @@ export class Inbox extends DurableObject<MuseBindings> {
   listSideChats() {
     return this.queue.listSideChats()
   }
+  private verifyDetail(error: unknown): string {
+    if (!(error instanceof Error)) return 'unknown_error'
+    const message = error.message
+    if (/^Muse VM lookup failed \(HTTP \d{3}\)$/.test(message))
+      return message
+    if (/^(upgrade|noise|subscribe|lookup):(timeout|network_error|connection_closed|unexpected_error|reset|invalid_stream|missing_status|http_\d{3})$/.test(message))
+      return message
+    if ([
+      'No leased Muse VM',
+      'No lease for the requested VM',
+      'Invalid Muse VM lookup response',
+      'Waiting to retry Muse VM lookup',
+      'Invalid Muse device configuration',
+      'Invalid Muse device refresh response',
+    ].includes(message)) return message
+    if (error.name === 'TimeoutError' || error.name === 'AbortError')
+      return 'timeout'
+    if (error instanceof TypeError) return 'network_error'
+    return 'unexpected_error'
+  }
+
   private async verifySideChat(sessionId: string, vmId: string | null): Promise<{ vmId: string } | { error: string }> {
     const device = this.device
     if (!device || !this.credentialStorageReady)
       return { error: 'Check the Muse device credentials and encrypted storage before selecting a chat.' }
+    let stage = 'leases'
+    const details = new Set<string>()
     try {
       const leases = await this.resolveLeases(device)
       const candidates = vmId === null ? leases : leases.filter(lease => lease.vmId === vmId)
       if (!candidates.length) return { error: 'The registered Muse VM is no longer leased to this device.' }
+      stage = 'exists'
       let incomplete = false
       for (const vm of candidates) {
         try {
           if (await sideChatExists(vm, sessionId)) return { vmId: vm.vmId }
-        } catch {
+        } catch (error) {
           incomplete = true
+          details.add(this.verifyDetail(error))
         }
       }
       if (!incomplete) return { error: vmId === null
         ? 'Side chat not found on any leased Muse VM. Check the session ID.'
         : 'Side chat not found on the selected Muse VM. Check the session ID.' }
-    } catch {
+    } catch (error) {
+      details.add(this.verifyDetail(error))
       if (this.ctx.storage.kv.get(`rejected:${this.pairing}`))
         return { error: 'Muse rejected the saved device credentials. Start pairing again to check recovery options.' }
     }
-    return { error: 'Could not verify the side chat with Muse. Check the device and VM lease, then retry.' }
+    const detail = [...details].join(', ')
+    console.error(JSON.stringify({ event: 'side_chat_verify_failed', stage, detail }))
+    return { error: 'Could not verify the side chat with Muse. Check the device and VM lease, then retry.' +
+      ' (diag-v7 ' + stage + ': ' + detail + ')' }
   }
 
   async registerSideChat(name: string, sessionId: string) {
