@@ -221,7 +221,7 @@ export async function advanceWebLogin(session: BrowserSetupSession, action: stri
       security_key_related_origins: true,
     }, request)
   } else if (action === 'otp' && session.stage === 'otp') {
-    response = await postWeb(session, '/api/auth/native/confirm-otp', { otp_code: value, return_to: '/' }, request)
+    response = await postWeb(session, '/api/auth/native/confirm-otp', { otp_code: value, remember_device: false, supports_muse_link_transparency: true }, request)
   } else if (action === 'two_factor' && session.stage === 'two_factor' && session.selectedMethod) {
     response = await postWeb(session, '/api/auth/native/two-factor', {
       code: value, method_id: session.selectedMethod, remember_device: false,
