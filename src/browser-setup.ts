@@ -30,7 +30,9 @@ export type BrowserSetupSession = {
 
 export type BrowserSetupIssue =
   | { kind: 'upstream'; status: number; type?: string; api?: string }
-  | { kind: 'manual_check' | 'invalid_step' | 'generic' }
+  | { kind: 'manual_check' }
+  | { kind: 'invalid_step' }
+  | { kind: 'generic'; detail?: string }
 
 class AuthError extends Error {
   constructor(readonly status: number, readonly problem: Json, readonly api?: string) {
@@ -245,7 +247,31 @@ export function browserSetupError(error: unknown): BrowserSetupIssue {
       ...(type && /^[A-Za-z0-9_./-]{1,100}$/.test(type) ? { type } : {}),
       ...(api ? { api } : {}) }
   }
-  return error instanceof Error && error.message === 'Invalid login step'
-    ? { kind: 'invalid_step' }
-    : { kind: 'generic' }
+  if (error instanceof Error && error.message === 'Invalid login step') return { kind: 'invalid_step' }
+  const detail = error instanceof Error ? genericDetail(error) : 'unexpected_error'
+  return { kind: 'generic', detail: detail ?? 'unexpected_error' }
+}
+
+const genericDetails: Record<string, string> = {
+  'Invalid Muse response': 'invalid_response',
+  'Invalid Muse password key': 'invalid_password_key',
+  'Muse response too large': 'response_too_large',
+  'Muse login did not return a session': 'no_session_token',
+  'Muse did not return a Hatch session': 'no_hatch_session',
+  'Muse did not return complete gadget credentials': 'incomplete_gadget_credentials',
+  'Unsupported two-factor challenge': 'unsupported_two_factor',
+  'Unsupported Muse login flow': 'unsupported_flow',
+  'Muse did not provide CSRF token': 'no_csrf',
+  'Muse did not provide password key': 'no_password_key',
+  'Unsupported Muse login state': 'unsupported_login_state',
+  'Gadget credential import failed': 'import_failed',
+  'SDK token unavailable': 'sdk_token_unavailable',
+}
+
+function genericDetail(error: Error): string | undefined {
+  const known = Object.prototype.hasOwnProperty.call(genericDetails, error.message) ? genericDetails[error.message] : undefined
+  if (known) return known
+  if (error.name === 'TimeoutError' || error.name === 'AbortError') return 'timeout'
+  if (error instanceof TypeError) return 'type_error'
+  return undefined
 }

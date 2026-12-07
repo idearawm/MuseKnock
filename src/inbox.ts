@@ -233,7 +233,7 @@ export class Inbox extends DurableObject<MuseBindings> {
         event: 'browser_setup_failed', step: 'begin', stage: session.stage,
         ...(issue.kind === 'upstream'
           ? { api: issue.api, status: issue.status, type: issue.type }
-          : { issue: issue.kind }),
+          : { issue: issue.kind, detail: issue.kind === 'generic' ? issue.detail : undefined }),
       }))
       session.stage = 'error'
       session.error = issue
@@ -308,7 +308,7 @@ export class Inbox extends DurableObject<MuseBindings> {
           event: 'browser_setup_failed', step: 'advance', action, stage: session.stage,
           ...(issue.kind === 'upstream'
             ? { api: issue.api, status: issue.status, type: issue.type }
-            : { issue: issue.kind }),
+            : { issue: issue.kind, detail: issue.kind === 'generic' ? issue.detail : undefined }),
         }))
         session.error = issue
       }
