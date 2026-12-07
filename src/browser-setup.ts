@@ -165,10 +165,10 @@ async function acceptCredentials(session: BrowserSetupSession, data: Json, sdkTo
   }
   const meta = data.auth_meta_session ? object(data.auth_meta_session) : null
   const frl = meta && string(meta.frl_access_token)
-  if (!frl) throw new Error('Muse login did not return a session')
+  if (!frl) throw withDiag(new Error('Muse login did not return a session'), responseDiag(data))
   const exchanged = await postHatch('/hatch/login', { frl_access_token: frl }, frl, request)
   const access = string(exchanged.access_token)
-  if (!access || !string(exchanged.abra_user_id)) throw new Error('Muse did not return a Hatch session')
+  if (!access || !string(exchanged.abra_user_id)) throw withDiag(new Error('Muse did not return a Hatch session'), responseDiag(exchanged))
   const minted = await postHatch('/hatch/device_token/mint', {
     device_id: session.nodeId, sdk_token: sdkToken, abra_device_app_fbid: gadgetAppId,
   }, access, request)
@@ -176,7 +176,7 @@ async function acceptCredentials(session: BrowserSetupSession, data: Json, sdkTo
   const device = museDeviceSchema.safeParse({
     nodeId: session.nodeId, sdkToken, refreshToken: payload.refresh_token,
   })
-  if (!string(payload.access_token) || !device.success) throw new Error('Muse did not return complete gadget credentials')
+  if (!string(payload.access_token) || !device.success) throw withDiag(new Error('Muse did not return complete gadget credentials'), responseDiag(payload))
   return { session, device: device.data }
 }
 
@@ -248,8 +248,29 @@ export function browserSetupError(error: unknown): BrowserSetupIssue {
       ...(api ? { api } : {}) }
   }
   if (error instanceof Error && error.message === 'Invalid login step') return { kind: 'invalid_step' }
-  const detail = error instanceof Error ? genericDetail(error) : 'unexpected_error'
-  return { kind: 'generic', detail: detail ?? 'unexpected_error' }
+  const base = error instanceof Error ? genericDetail(error) : undefined
+  const diag = error instanceof Error ? (error as { diag?: unknown }).diag : undefined
+  const safeDiag = typeof diag === 'string' && /^[A-Za-z0-9_.,:=+-]{1,4096}$/.test(diag) ? diag : undefined
+  return { kind: 'generic', detail: (base ?? 'unexpected_error') + (safeDiag ? ':' + safeDiag : '') }
+}
+
+function withDiag(error: Error, diag: string): Error {
+  return Object.assign(error, { diag })
+}
+
+function responseDiag(data: Json): string {
+  const keyPattern = /^[A-Za-z0-9_]{1,64}$/
+  const keys = Object.keys(data).filter(key => keyPattern.test(key)).slice(0, 20)
+  const hints: string[] = []
+  if (data.flow_state === 'new' || data.flow_state === 'started')
+    hints.push('flow_state=' + data.flow_state)
+  if (data.registration_state === 'otp_sent' || data.registration_state === 'password_required')
+    hints.push('registration_state=' + data.registration_state)
+  const meta = data.auth_meta_session
+  const metaKeys = meta && typeof meta === 'object' && !Array.isArray(meta)
+    ? Object.keys(meta as Json).filter(key => keyPattern.test(key)).slice(0, 20)
+    : []
+  return [...keys, ...hints, ...(metaKeys.length ? ['meta:' + metaKeys.join('+')] : [])].join(',')
 }
 
 const genericDetails: Record<string, string> = {
