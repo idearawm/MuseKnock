@@ -264,8 +264,16 @@ function responseDiag(data: Json): string {
   const hints: string[] = []
   if (data.flow_state === 'new' || data.flow_state === 'started')
     hints.push('flow_state=' + data.flow_state)
-  if (data.registration_state === 'otp_sent' || data.registration_state === 'password_required')
-    hints.push('registration_state=' + data.registration_state)
+  const state = string(data.registration_state)
+  if (state && /^[a-z_]{1,48}$/.test(state))
+    hints.push('registration_state=' + state)
+  const tos = data.tos
+  if (tos && typeof tos === 'object' && !Array.isArray(tos))
+    hints.push('tos:' + Object.keys(tos as Json).filter(key => keyPattern.test(key)).slice(0, 10).join('+'))
+  else if (typeof tos === 'string')
+    hints.push('tos=string')
+  else if (typeof tos === 'boolean')
+    hints.push('tos=boolean')
   const meta = data.auth_meta_session
   const metaKeys = meta && typeof meta === 'object' && !Array.isArray(meta)
     ? Object.keys(meta as Json).filter(key => keyPattern.test(key)).slice(0, 20)
