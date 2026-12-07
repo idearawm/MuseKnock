@@ -228,8 +228,15 @@ export class Inbox extends DurableObject<MuseBindings> {
     try {
       await beginWebLogin(session, contact, region)
     } catch (error) {
+      const issue = browserSetupError(error)
+      console.error(JSON.stringify({
+        event: 'browser_setup_failed', step: 'begin', stage: session.stage,
+        ...(issue.kind === 'upstream'
+          ? { api: issue.api, status: issue.status, type: issue.type }
+          : { issue: issue.kind }),
+      }))
       session.stage = 'error'
-      session.error = browserSetupError(error)
+      session.error = issue
     }
     const sessionHash = await this.browserHash(sessionToken)
     const previous = this.ctx.storage.kv.get<string>('browser-setup-active')
@@ -296,7 +303,14 @@ export class Inbox extends DurableObject<MuseBindings> {
           }
         }
       } catch (error) {
-        session.error = browserSetupError(error)
+        const issue = browserSetupError(error)
+        console.error(JSON.stringify({
+          event: 'browser_setup_failed', step: 'advance', action, stage: session.stage,
+          ...(issue.kind === 'upstream'
+            ? { api: issue.api, status: issue.status, type: issue.type }
+            : { issue: issue.kind }),
+        }))
+        session.error = issue
       }
       await this.credentials.put(key, session)
       return this.browserView(session)

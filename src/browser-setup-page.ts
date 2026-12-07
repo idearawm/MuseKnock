@@ -114,7 +114,7 @@ export function setupFailureText(lang: SetupLanguage, reason: keyof typeof failu
 
 function issueText(issue: BrowserSetupIssue | undefined, t: typeof copy[SetupLanguage]): string {
   if (!issue) return ''
-  if (issue.kind === 'upstream') return `${t.upstreamError} (HTTP ${issue.status}${issue.type ? `, ${escape(issue.type)}` : ''}).`
+  if (issue.kind === 'upstream') return `${t.upstreamError} (HTTP ${issue.status}${issue.type ? `, ${escape(issue.type)}` : ''}${issue.api ? `, ${escape(issue.api)}` : ''}).`
   return issue.kind === 'manual_check' ? t.manualCheck : issue.kind === 'invalid_step' ? t.invalidStep : t.genericError
 }
 

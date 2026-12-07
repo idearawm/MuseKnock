@@ -29,11 +29,11 @@ export type BrowserSetupSession = {
 }
 
 export type BrowserSetupIssue =
-  | { kind: 'upstream'; status: number; type?: string }
+  | { kind: 'upstream'; status: number; type?: string; api?: string }
   | { kind: 'manual_check' | 'invalid_step' | 'generic' }
 
 class AuthError extends Error {
-  constructor(readonly status: number, readonly problem: Json) {
+  constructor(readonly status: number, readonly problem: Json, readonly api?: string) {
     super('Muse authentication failed')
   }
 }
@@ -47,14 +47,14 @@ function string(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value : undefined
 }
 
-async function jsonResponse(response: Response): Promise<Json> {
+async function jsonResponse(response: Response, api: string): Promise<Json> {
   const bytes = await response.arrayBuffer()
   if (bytes.byteLength > maxResponseBytes) throw new Error('Muse response too large')
   if (response.ok && bytes.byteLength === 0) return {}
   let data: Json
   try { data = object(JSON.parse(new TextDecoder().decode(bytes))) }
   catch { throw new Error('Invalid Muse response') }
-  if (!response.ok) throw new AuthError(response.status, data)
+  if (!response.ok) throw new AuthError(response.status, data, api)
   return data
 }
 
@@ -64,7 +64,7 @@ async function postHatch(path: string, body: Json, bearer: string, request: Requ
     headers: { Accept: 'application/json', 'Content-Type': 'application/json; charset=utf-8',
       'X-API-Version': '1.0.0', Authorization: 'Bearer ' + bearer },
     body: JSON.stringify(body),
-  }))
+  }), 'hatch:' + path)
 }
 
 async function postWeb(session: BrowserSetupSession, path: string, body: Json, request: Request): Promise<Json> {
@@ -89,7 +89,7 @@ async function postWeb(session: BrowserSetupSession, path: string, body: Json, r
     if (cookie) (session.cookies ??= {})[cookie[1]] = cookie[2]
   }
   try {
-    const data = await jsonResponse(response)
+    const data = await jsonResponse(response, 'web:' + path)
     const csrf = string(data.csrf_token)
     if (csrf) session.csrf = csrf
     return data
@@ -240,8 +240,10 @@ export async function advanceWebLogin(session: BrowserSetupSession, action: stri
 export function browserSetupError(error: unknown): BrowserSetupIssue {
   if (error instanceof AuthError) {
     const type = string(error.problem.type)
+    const api = error.api && /^[a-z]+:\/[A-Za-z0-9_./-]{1,120}$/.test(error.api) ? error.api : undefined
     return { kind: 'upstream', status: error.status,
-      ...(type && /^[A-Za-z0-9_./-]{1,100}$/.test(type) ? { type } : {}) }
+      ...(type && /^[A-Za-z0-9_./-]{1,100}$/.test(type) ? { type } : {}),
+      ...(api ? { api } : {}) }
   }
   return error instanceof Error && error.message === 'Invalid login step'
     ? { kind: 'invalid_step' }
