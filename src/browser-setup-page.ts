@@ -1,7 +1,7 @@
 import type { BrowserSetupIssue, BrowserSetupSession } from './browser-setup.ts'
 
 export type BrowserSetupView = Pick<BrowserSetupSession,
-  'stage' | 'error' | 'notice' | 'passwordAvailable' | 'methods' | 'selectedMethod' | 'nodeId' | 'expiresAt'>
+  'stage' | 'error' | 'notice' | 'passwordAvailable' | 'methods' | 'selectedMethod' | 'nodeId' | 'expiresAt' | 'tosContentVersion'>
 export type SetupLanguage = 'en' | 'ja' | 'zh-CN'
 
 const copy = {
@@ -13,6 +13,7 @@ const copy = {
     passwordLabel: 'Muse password', passwordButton: 'Continue with password',
     smsHint: 'Enter the code sent by SMS.', twoFactorHint: 'Enter your Muse two-factor code.',
     twoFactorButton: 'Verify and connect', resend: 'Send or resend SMS',
+    completionHint: 'Muse needs a few profile details to finish connecting.', firstNameLabel: 'First name (given name)', lastNameLabel: 'Last name (family name)', dobLabel: 'Date of birth', completionButton: 'Complete and connect', tosVersion: 'Terms version', tosLink: 'Read the Meta Terms of Service', tosAgree: 'I agree to the terms shown above.',
     pending: 'A completion message is on its way to your side chat.',
     chatFailed: 'We could not add the side chat automatically. Register it in Muse.',
     deliveryFailed: 'The side chat is registered, but the completion message could not be queued.',
@@ -34,6 +35,7 @@ const copy = {
     passwordLabel: 'Muse のパスワード', passwordButton: 'パスワードで続ける',
     smsHint: 'SMS で届いたコードを入力してください。', twoFactorHint: 'Muse の二段階認証コードを入力してください。',
     twoFactorButton: '認証して接続', resend: 'SMS を送信・再送',
+    completionHint: '接続を完了するために、プロフィール情報の入力が必要です。入力した情報はこの Worker を経由して Muse に送られます。', firstNameLabel: '名（下の名前）', lastNameLabel: '姓（名字）', dobLabel: '生年月日', completionButton: '入力して接続', tosVersion: '規約バージョン', tosLink: 'Meta の利用規約を読む', tosAgree: '上記の利用規約に同意します。',
     pending: 'サイドチャットへ完了通知を送信しています。',
     chatFailed: '通知先の自動登録ができませんでした。Muse でサイドチャットを登録してください。',
     deliveryFailed: '通知先の登録は完了しましたが、完了通知を送信できませんでした。',
@@ -55,6 +57,7 @@ const copy = {
     passwordLabel: 'Muse 密码', passwordButton: '使用密码继续',
     smsHint: '请输入短信收到的验证码。', twoFactorHint: '请输入 Muse 的双重验证码。',
     twoFactorButton: '验证并连接', resend: '发送或重发短信',
+    completionHint: '需要填写少量个人资料才能完成连接。', firstNameLabel: '名', lastNameLabel: '姓', dobLabel: '出生日期', completionButton: '提交并连接', tosVersion: '条款版本', tosLink: '阅读 Meta 服务条款', tosAgree: '我同意上述条款。',
     pending: '完成通知正在发送到侧边聊天。',
     chatFailed: '无法自动添加侧边聊天。请在 Muse 中注册。',
     deliveryFailed: '侧边聊天已注册，但无法发送完成通知。',
@@ -126,7 +129,7 @@ const styles = `<style>
 .langs{display:flex;gap:3px;padding:3px;border:1px solid #3e3e41;border-radius:999px;background:#28282a}.langs a{padding:6px 9px;border-radius:999px;color:#b8b8bc;text-decoration:none;font-size:12px;font-weight:500}.langs a[aria-current]{background:#4b93ff;color:#fff}
 .card{background:#242426;border:1px solid #373739;border-radius:24px;overflow:hidden}.inner{padding:34px 34px 30px}
 h1{font-size:clamp(26px,5vw,32px);font-weight:500;line-height:1.2;letter-spacing:-.025em;margin:0 0 28px;color:#fff;text-align:center}p{line-height:1.6}
-form+form{margin-top:16px;padding-top:16px;border-top:1px solid #3a3a3d}label{display:block;font-size:13px;font-weight:500;margin:0 0 16px}input{display:block;width:100%;margin-top:8px;padding:12px 16px;min-height:48px;border:1px solid transparent;border-radius:16px;background:#38383a;color:#fff;font:inherit;font-size:16px}input:focus-visible,button:focus-visible,.langs a:focus-visible{outline:2px solid #7bb0ff;outline-offset:2px}button{width:100%;min-height:48px;border:0;border-radius:999px;background:#4b93ff;color:#fff;font:inherit;font-size:16px;font-weight:500;cursor:pointer}button:hover{background:#3584f3}form+form button{background:#39393c;color:#f7f7f7}form+form button:hover{background:#49494d}.hint{margin:0 0 18px;color:#b8b8bc;font-size:14px}.alert{padding:12px 14px;margin:0 0 20px;border-radius:12px;background:#46372c;color:#ffd6b0;font-size:13px}.result{padding:17px 18px;border-radius:14px;background:#293a4d;color:#e4efff;font-size:14px}.result p{margin:0}.result p+p{margin-top:7px}
+form+form{margin-top:16px;padding-top:16px;border-top:1px solid #3a3a3d}label{display:block;font-size:13px;font-weight:500;margin:0 0 16px}input{display:block;width:100%;margin-top:8px;padding:12px 16px;min-height:48px;border:1px solid transparent;border-radius:16px;background:#38383a;color:#fff;font:inherit;font-size:16px}input:focus-visible,button:focus-visible,.langs a:focus-visible{outline:2px solid #7bb0ff;outline-offset:2px}button{width:100%;min-height:48px;border:0;border-radius:999px;background:#4b93ff;color:#fff;font:inherit;font-size:16px;font-weight:500;cursor:pointer}button:hover{background:#3584f3}form+form button{background:#39393c;color:#f7f7f7}form+form button:hover{background:#49494d}.hint{margin:0 0 18px;color:#b8b8bc;font-size:14px}.alert{padding:12px 14px;margin:0 0 20px;border-radius:12px;background:#46372c;color:#ffd6b0;font-size:13px}input[type=checkbox]{display:inline-block;width:auto;min-height:0;margin:0 8px 0 0;padding:0;vertical-align:middle}.result{padding:17px 18px;border-radius:14px;background:#293a4d;color:#e4efff;font-size:14px}.result p{margin:0}.result p+p{margin-top:7px}
 .meta{display:grid;gap:8px;border-top:1px solid #39393c;padding:19px 34px 23px;color:#a6a6ab;font-size:11px}.meta div{display:flex;justify-content:space-between;gap:12px}.meta code{overflow-wrap:anywhere;color:#d5d5d8;font-size:11px;text-align:right}.disclosure{margin:22px 12px 0;color:#a6a6ab;font-size:11px;text-align:center;line-height:1.65}
 @media(max-width:440px){.wrap{padding:20px 14px 28px}.top{margin-bottom:22px}.inner{padding:28px 22px 24px}.meta{padding:17px 22px 21px}.brand{font-size:16px}}
 </style>`
@@ -147,6 +150,8 @@ export function browserSetupPage(view: BrowserSetupView, initial = false, lang: 
     const sms = method?.type.toUpperCase() === 'SMS'
     content = `<p class="hint">${sms ? t.smsHint : t.twoFactorHint}</p><form method="post" action="${target}"><input type="hidden" name="action" value="two_factor"><label for="two-factor">${t.codeLabel}<input id="two-factor" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="32"></label><button type="submit">${t.twoFactorButton}</button></form>`
     if (sms) content += `<form method="post" action="${target}"><input type="hidden" name="action" value="send_code"><button type="submit">${t.resend}</button></form>`
+  } else if (view.stage === 'completion') {
+    content = `<p class="hint">${t.completionHint}</p><form method="post" action="${target}"><input type="hidden" name="action" value="completion"><label for="last-name">${t.lastNameLabel}<input id="last-name" name="last_name" autocomplete="family-name" required maxlength="100"></label><label for="first-name">${t.firstNameLabel}<input id="first-name" name="first_name" autocomplete="given-name" required maxlength="100"></label><label for="dob">${t.dobLabel}<input id="dob" name="date_of_birth" type="date" required></label><p class="hint">${t.tosVersion}: ${escape(view.tosContentVersion ?? '')}<br><a href="https://www.meta.com/legal/terms/" target="_blank" rel="noopener noreferrer">${t.tosLink}</a></p><label for="tos-agree"><input id="tos-agree" name="tos_agree" type="checkbox" value="on" required>${t.tosAgree}</label><button type="submit">${t.completionButton}</button></form>`
   } else if (view.stage === 'done') {
     const notice = view.notice === 'delivery_pending' ? t.pending : view.notice === 'chat_registration_failed' ? t.chatFailed : view.notice === 'delivery_failed' ? t.deliveryFailed : t.manualChat
     content = `<div class="result"><p>${t.doneHint}</p><p>${notice}</p></div>`
@@ -154,7 +159,7 @@ export function browserSetupPage(view: BrowserSetupView, initial = false, lang: 
   const expires = new Date(view.expiresAt).toLocaleString(lang, { timeZone: 'Asia/Tokyo', dateStyle: 'medium', timeStyle: 'short' })
   const languageLinks = ([['en', 'English'], ['zh-CN', '中文'], ['ja', '日本語']] as const).map(([code, name]) =>
     `<a href="?lang=${code}" lang="${code}"${code === lang ? ' aria-current="page"' : ''}>${name}</a>`).join('')
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · MuseKnock</title>${styles}</head><body><div class="wrap"><header class="top"><div class="brand">MuseKnock (diag-v5)</div><nav class="langs" aria-label="${t.languageLabel}">${languageLinks}</nav></header><main class="card"><div class="inner"><h1>${title}</h1>${error}${content}</div><div class="meta"><div><span>${t.device}</span><code>${escape(view.nodeId)}</code></div><div><span>${t.expires}</span><span>${escape(expires)} JST</span></div></div></main><p class="disclosure">${t.disclosureLead}<br>${t.disclosureDetail}</p></div></body></html>`
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · MuseKnock</title>${styles}</head><body><div class="wrap"><header class="top"><div class="brand">MuseKnock (diag-v6)</div><nav class="langs" aria-label="${t.languageLabel}">${languageLinks}</nav></header><main class="card"><div class="inner"><h1>${title}</h1>${error}${content}</div><div class="meta"><div><span>${t.device}</span><code>${escape(view.nodeId)}</code></div><div><span>${t.expires}</span><span>${escape(expires)} JST</span></div></div></main><p class="disclosure">${t.disclosureLead}<br>${t.disclosureDetail}</p></div></body></html>`
 }
 
 export const browserSetupHeaders = {

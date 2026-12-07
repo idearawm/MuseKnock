@@ -24,7 +24,8 @@ export type BrowserSetupSession = {
   methods?: { id: string; type: string }[]
   selectedMethod?: string
   passwordAvailable?: boolean
-  stage: 'contact' | 'otp' | 'password' | 'two_factor' | 'done' | 'error'
+  tosContentVersion?: string
+  stage: 'contact' | 'otp' | 'password' | 'two_factor' | 'completion' | 'done' | 'error'
   error?: BrowserSetupIssue
 }
 
@@ -163,6 +164,14 @@ async function acceptCredentials(session: BrowserSetupSession, data: Json, sdkTo
       await postWeb(session, '/api/auth/native/two-factor-send-code', { method_id: session.selectedMethod }, request)
     return { session }
   }
+  if (string(data.registration_state) === 'completion_required') {
+    const tos = data.tos && typeof data.tos === 'object' && !Array.isArray(data.tos) ? object(data.tos) : null
+    const version = tos ? string(tos.content_version) : undefined
+    if (!version) throw withDiag(new Error('Muse login did not return a session'), responseDiag(data))
+    session.stage = 'completion'
+    session.tosContentVersion = version
+    return { session }
+  }
   const meta = data.auth_meta_session ? object(data.auth_meta_session) : null
   const frl = meta && string(meta.frl_access_token)
   if (!frl) throw withDiag(new Error('Muse login did not return a session'), responseDiag(data))
@@ -226,6 +235,18 @@ export async function advanceWebLogin(session: BrowserSetupSession, action: stri
     response = await postWeb(session, '/api/auth/native/two-factor', {
       code: value, method_id: session.selectedMethod, remember_device: false,
       security_key_related_origins: true,
+    }, request)
+  } else if (action === 'completion' && session.stage === 'completion' && session.tosContentVersion) {
+    let profile: Json
+    try { profile = object(JSON.parse(value)) } catch { throw new Error('Invalid login step') }
+    const firstName = string(profile.first_name)
+    const lastName = string(profile.last_name)
+    const dob = string(profile.date_of_birth)
+    if (profile.tos_agree !== true) throw new Error('Invalid login step')
+    if (!firstName || !lastName || !dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) throw new Error('Invalid login step')
+    response = await postWeb(session, '/api/auth/native/register-completion', {
+      first_name: firstName, last_name: lastName, date_of_birth: dob,
+      tos_content_version: session.tosContentVersion, remember_device: true,
     }, request)
   } else if (action === 'send_code' && session.stage === 'two_factor' && session.selectedMethod &&
       session.methods?.some(method => method.id === session.selectedMethod && method.type.toUpperCase() === 'SMS')) {

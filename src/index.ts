@@ -119,8 +119,18 @@ browser.post('/', bodyLimit({ maxSize: 4 * 1024 }), async c => {
   if (!token) return c.text(setupFailureText(setupLanguage(c.req.raw), 'session'), 410)
   const form = await c.req.parseBody()
   const action = typeof form.action === 'string' ? form.action : ''
-  const value = action === 'password' ? form.password : action === 'send_code' ? '' : form.code
-  if (!['password', 'otp', 'two_factor', 'send_code'].includes(action) ||
+  let value = action === 'password' ? form.password : action === 'send_code' ? '' : form.code
+  if (action === 'completion') {
+    const firstName = typeof form.first_name === 'string' ? form.first_name.trim() : ''
+    const lastName = typeof form.last_name === 'string' ? form.last_name.trim() : ''
+    const dob = typeof form.date_of_birth === 'string' ? form.date_of_birth.trim() : ''
+    const agree = form.tos_agree === 'on' || form.tos_agree === 'true'
+    if (!agree || !firstName || firstName.length > 100 || !lastName || lastName.length > 100 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(dob))
+      return c.text(setupFailureText(setupLanguage(c.req.raw), 'step'), 400)
+    value = JSON.stringify({ first_name: firstName, last_name: lastName, date_of_birth: dob, tos_agree: true })
+  }
+  if (!['password', 'otp', 'two_factor', 'send_code', 'completion'].includes(action) ||
       typeof value !== 'string' || (action !== 'send_code' && !value) || value.length > 1024)
     return c.text(setupFailureText(setupLanguage(c.req.raw), 'step'), 400)
   const view = await inbox(c.env).advanceBrowserSetup(token, action, value)

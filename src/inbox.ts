@@ -114,8 +114,8 @@ export class Inbox extends DurableObject<MuseBindings> {
   }
 
   private browserView(session: BrowserSetupSession): BrowserSetupView {
-    const { stage, error, notice, passwordAvailable, methods, selectedMethod, nodeId, expiresAt } = session
-    return { stage, error, notice, passwordAvailable, methods, selectedMethod, nodeId, expiresAt }
+    const { stage, error, notice, passwordAvailable, methods, selectedMethod, nodeId, expiresAt, tosContentVersion } = session
+    return { stage, error, notice, passwordAvailable, methods, selectedMethod, nodeId, expiresAt, tosContentVersion }
   }
 
   private async browserHash(value: string) {
@@ -279,6 +279,7 @@ export class Inbox extends DurableObject<MuseBindings> {
           const imported = await this.importPairing(outcome.device)
           if (imported !== 'ready') throw new Error('Gadget credential import failed')
           session.stage = 'done'
+          session.tosContentVersion = undefined
           session.csrf = undefined
           session.keyId = undefined
           session.publicKey = undefined
