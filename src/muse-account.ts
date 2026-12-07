@@ -95,8 +95,25 @@ export async function getMuseVms(
     if (!id || (vmId && id !== vmId)) return []
     return [{ vmId: id, vmToken: item.data.vm_auth_token, isDefault: item.data.default === true }]
   })
+  const rawCounts = result.data.vm_list.reduce<{ withUrl: number; withToken: number; withId: number }>(
+    (counts, entry) => {
+      if (!entry || typeof entry !== 'object') return counts
+      const fields = entry as Record<string, unknown>
+      const text = (value: unknown) => typeof value === 'string' && value.length > 0
+      if (text(fields.vm_ws_url) || text(fields.vm_url)) counts.withUrl++
+      if (text(fields.vm_auth_token)) counts.withToken++
+      if (text(fields.vm_id) || text(fields.vm_name)) counts.withId++
+      return counts
+    },
+    { withUrl: 0, withToken: 0, withId: 0 },
+  )
   if (!available.length)
-    throw new Error(vmId ? 'No lease for the requested VM' : 'No leased Muse VM')
+    throw new Error(vmId
+      ? 'No lease for the requested VM'
+      : 'No leased Muse VM (entries=' + result.data.vm_list.length +
+        ', withUrl=' + rawCounts.withUrl +
+        ', withToken=' + rawCounts.withToken +
+        ', withId=' + rawCounts.withId + ')')
   return available
     .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
     .map(({ vmId, vmToken }) => ({ noiseHost, vmId, vmToken }))

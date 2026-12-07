@@ -600,6 +600,8 @@ export class Inbox extends DurableObject<MuseBindings> {
     const message = error.message
     if (/^Muse VM lookup failed \(HTTP \d{3}\)$/.test(message))
       return message
+    if (/^No leased Muse VM \(entries=\d+, withUrl=\d+, withToken=\d+, withId=\d+\)$/.test(message))
+      return message
     if (/^(upgrade|noise|subscribe|lookup):(timeout|network_error|connection_closed|unexpected_error|reset|invalid_stream|missing_status|http_\d{3})$/.test(message))
       return message
     if ([
@@ -647,7 +649,7 @@ export class Inbox extends DurableObject<MuseBindings> {
     const detail = [...details].join(', ')
     console.error(JSON.stringify({ event: 'side_chat_verify_failed', stage, detail }))
     return { error: 'Could not verify the side chat with Muse. Check the device and VM lease, then retry.' +
-      ' (diag-v7 ' + stage + ': ' + detail + ')' }
+      ' (diag-v8 ' + stage + ': ' + detail + ')' }
   }
 
   async registerSideChat(name: string, sessionId: string) {
